@@ -3,6 +3,7 @@ import { prisma } from '../../db/client'
 export default defineEventHandler(async () => {
   return prisma.team.findMany({
     where: { isBye: false },
-    orderBy: { name: 'asc' },
+    orderBy: [{ club: { name: 'asc' } }, { name: 'asc' }],
+    include: { club: { select: { id: true, name: true } } },
   })
 })

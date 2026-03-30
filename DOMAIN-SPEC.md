@@ -84,20 +84,30 @@ AdvancementRules define how teams move between pools (e.g. top 2 from Pool A adv
 
 ---
 
+### Club
+
+An organisation that fields one or more teams. A club competes through its teams — it cannot enter a league or tournament directly.
+
+**Fields:** name, venueId (optional home venue), captainId (optional Person), contactPersonId (optional Person), website, instagram, socialMedia
+
+Examples: Chilli (fields Chilli Heat and Chilli Legends, both Mixed); Zephyr (fields one Opens team also named Zephyr).
+
+---
+
 ### Team
 
-A squad that competes in events. Teams are first-class entities — not scoped to a division or season.
+A squad that competes in events. Every team belongs to a Club. Teams are not scoped to a division or season.
 
 | Type       | Description                                          |
 | ---------- | ---------------------------------------------------- |
 | `club`     | A club team (e.g. Zephyr, Chilli Legends)            |
 | `national` | A national representative team                       |
 
-Club teams typically share a name with their club (e.g. Zephyr = both the club and the team). When a club fields multiple teams in the same discipline (e.g. Chilli Heat and Chilli Legends, both Mixed), each is a separate Team entity. The system does not model clubs.
+A team has a `divisionType` indicating which division it plays in (e.g. Zephyr → `open`). A club can field multiple teams in different divisions or even the same division in different seasons.
 
 Teams participate in Divisions via DivisionEntries and are seeded into Pools via PoolEntries.
 
-**Fields:** name, abbreviation, type, isBye
+**Fields:** name, abbreviation, type, divisionType, clubId, isBye
 
 ---
 
@@ -179,6 +189,7 @@ Season
         └── Venue
               └── Field ← Game
 
+Club → Team (many)
 Team ← PlayerMembership → Person
 ```
 
@@ -195,6 +206,5 @@ Team ← PlayerMembership → Person
 
 ## Out of scope
 
-- Club entities (teams stand alone)
 - Standings or rankings for `friendly` events
 - Spirit scoring (not yet modelled in the new codebase)

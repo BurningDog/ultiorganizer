@@ -187,11 +187,31 @@ model AdvancementRule {
   @@unique([fromPoolId, fromPosition])
 }
 
+model Club {
+  id              String   @id @default(cuid())
+  name            String
+  venueId         String?
+  venue           Venue?   @relation(fields: [venueId], references: [id])
+  captainId       String?
+  captain         Person?  @relation("ClubCaptain", fields: [captainId], references: [id])
+  contactPersonId String?
+  contactPerson   Person?  @relation("ClubContact", fields: [contactPersonId], references: [id])
+  website         String?
+  instagram       String?
+  socialMedia     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  teams Team[]
+}
+
 model Team {
-  id           String   @id @default(cuid())
+  id           String        @id @default(cuid())
+  clubId       String?
+  club         Club?         @relation(fields: [clubId], references: [id], onDelete: SetNull)
   name         String
   abbreviation String
-  type         TeamType @default(club)
+  type         TeamType      @default(club)
   divisionType DivisionType?
   isBye        Boolean       @default(false)
   createdAt    DateTime      @default(now())
@@ -213,8 +233,10 @@ model Person {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  teamMemberships PlayerMembership[]
-  tocMemberships  TocMembership[]
+  teamMemberships  PlayerMembership[]
+  tocMemberships   TocMembership[]
+  clubCaptaincies  Club[]             @relation("ClubCaptain")
+  clubContacts     Club[]             @relation("ClubContact")
 }
 
 // A Person's membership of a Team, optionally scoped to a Season
@@ -253,6 +275,7 @@ model Venue {
 
   fields Field[]
   events Event[]
+  clubs  Club[]
 }
 
 model Field {

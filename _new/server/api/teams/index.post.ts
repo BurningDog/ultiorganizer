@@ -7,6 +7,7 @@ const body = z.object({
   abbreviation: z.string().min(1),
   type:         z.enum(['club', 'national']).default('club'),
   divisionType: z.enum(DIVISION_ORDER).nullable().optional(),
+  clubId:       z.string().nullable().optional(),
 })
 
 export default defineEventHandler(async (event) => {
@@ -16,5 +17,6 @@ export default defineEventHandler(async (event) => {
     abbreviation: data.abbreviation,
     type:         data.type,
     divisionType: data.divisionType ?? null,
+    clubId:       data.clubId       ?? null,
   }})
 })

@@ -1,12 +1,19 @@
 <script setup lang="ts">
 type TeamType = 'club' | 'national'
 
+interface Club {
+  id: string
+  name: string
+}
+
 interface Team {
   id: string
   name: string
   abbreviation: string
   type: TeamType
   divisionType: string | null
+  clubId: string | null
+  club: Club | null
 }
 
 const TEAM_TYPE_LABELS: Record<TeamType, string> = {
@@ -47,6 +54,7 @@ const DIVISION_GROUPS = [
 // ── Data ──────────────────────────────────────────────────────────────────────
 
 const { data: teams, refresh } = await useFetch<Team[]>('/api/teams')
+const { data: clubs }          = await useFetch<Club[]>('/api/clubs')
 
 // ── Form modal ────────────────────────────────────────────────────────────────
 
@@ -61,6 +69,7 @@ const form = reactive({
   abbreviation: '',
   type:         'club' as TeamType,
   divisionType: null as string | null,
+  clubId:       null as string | null,
 })
 
 function openAdd() {
@@ -70,6 +79,7 @@ function openAdd() {
   form.abbreviation = ''
   form.type         = 'club'
   form.divisionType = null
+  form.clubId       = null
   formError.value   = ''
   showFormModal.value = true
 }
@@ -81,6 +91,7 @@ function openEdit(team: Team) {
   form.abbreviation   = team.abbreviation
   form.type           = team.type
   form.divisionType   = team.divisionType
+  form.clubId         = team.clubId
   formError.value     = ''
   showFormModal.value = true
 }
@@ -93,7 +104,7 @@ async function save() {
   saving.value    = true
   formError.value = ''
   try {
-    const payload = { name: form.name.trim(), abbreviation: form.abbreviation.trim(), type: form.type, divisionType: form.divisionType }
+    const payload = { name: form.name.trim(), abbreviation: form.abbreviation.trim(), type: form.type, divisionType: form.divisionType, clubId: form.clubId || null }
     if (isEditing.value && editingId.value) {
       await $fetch(`/api/teams/${editingId.value}`, { method: 'PUT', body: payload })
     } else {
@@ -155,6 +166,7 @@ async function confirmDelete() {
       <thead>
         <tr>
           <th>Name</th>
+          <th>Club</th>
           <th>Abbrev.</th>
           <th>Division</th>
           <th>Type</th>
@@ -164,6 +176,7 @@ async function confirmDelete() {
       <tbody>
         <tr v-for="team in teams" :key="team.id">
           <td class="name-cell">{{ team.name }}</td>
+          <td>{{ team.club?.name ?? '—' }}</td>
           <td class="abbrev-cell">{{ team.abbreviation }}</td>
           <td>
             <span v-if="team.divisionType" class="badge badge-division">
@@ -198,6 +211,14 @@ async function confirmDelete() {
           <div class="field">
             <label for="f-abbrev">Abbreviation</label>
             <input id="f-abbrev" v-model="form.abbreviation" type="text" placeholder="e.g. ZPH" />
+          </div>
+
+          <div class="field">
+            <label for="f-club">Club</label>
+            <select id="f-club" v-model="form.clubId">
+              <option :value="null">— None —</option>
+              <option v-for="c in clubs ?? []" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </select>
           </div>
 
           <div class="field">

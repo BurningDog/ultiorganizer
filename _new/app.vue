@@ -2,6 +2,7 @@
   <div>
     <nav class="app-nav">
       <NuxtLink to="/tournaments" class="nav-link">Tournaments</NuxtLink>
+      <NuxtLink to="/clubs" class="nav-link">Clubs</NuxtLink>
       <NuxtLink to="/teams" class="nav-link">Teams</NuxtLink>
     </nav>
     <NuxtPage />
