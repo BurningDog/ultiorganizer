@@ -192,9 +192,10 @@ model Team {
   name         String
   abbreviation String
   type         TeamType @default(club)
-  isBye        Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  divisionType DivisionType?
+  isBye        Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   divisionEntries DivisionEntry[]
   poolEntries     PoolEntry[]

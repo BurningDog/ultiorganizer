@@ -4,6 +4,7 @@ interface Team {
   name: string
   abbreviation: string
   type: 'club' | 'national'
+  divisionType: string | null
 }
 
 interface DivisionEntry {
@@ -53,7 +54,10 @@ const selectedTeamId = reactive<Record<string, string>>({})
 
 function availableTeams(division: Division): Team[] {
   const enrolled = new Set(division.teamEntries.map(e => e.teamId))
-  return allTeams.value?.filter(t => !enrolled.has(t.id)) ?? []
+  return allTeams.value?.filter(t =>
+    !enrolled.has(t.id) &&
+    (!t.divisionType || t.divisionType === division.type)
+  ) ?? []
 }
 
 // ── Add team to division ──────────────────────────────────────────────────────

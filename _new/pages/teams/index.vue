@@ -6,12 +6,43 @@ interface Team {
   name: string
   abbreviation: string
   type: TeamType
+  divisionType: string | null
 }
 
 const TEAM_TYPE_LABELS: Record<TeamType, string> = {
   club:     'Club',
   national: 'National',
 }
+
+const DIVISION_SHORT: Record<string, string> = {
+  open:                'Open',
+  women:               "Women's",
+  mixed:               'Mixed',
+  masters_open:        'M. Open',
+  masters_women:       "M. Women's",
+  masters_mixed:       'M. Mixed',
+  grand_masters_open:  'GM Open',
+  grand_masters_women: "GM Women's",
+  grand_masters_mixed: 'GM Mixed',
+  ggm_open:            'GGM Open',
+  ggm_women:           "GGM Women's",
+  ggm_mixed:           'GGM Mixed',
+  u19_open:            'U19 Open',
+  u19_women:           "U19 Women's",
+  u19_mixed:           'U19 Mixed',
+  u23_open:            'U23 Open',
+  u23_women:           "U23 Women's",
+  u23_mixed:           'U23 Mixed',
+}
+
+const DIVISION_GROUPS = [
+  { label: 'Any',               types: ['open',              'women',              'mixed'             ] },
+  { label: 'Masters',           types: ['masters_open',       'masters_women',       'masters_mixed'      ] },
+  { label: 'Grand Masters',     types: ['grand_masters_open', 'grand_masters_women', 'grand_masters_mixed'] },
+  { label: 'Gt. Grand Masters', types: ['ggm_open',           'ggm_women',           'ggm_mixed'          ] },
+  { label: 'U19',               types: ['u19_open',           'u19_women',           'u19_mixed'          ] },
+  { label: 'U23',               types: ['u23_open',           'u23_women',           'u23_mixed'          ] },
+]
 
 // ── Data ──────────────────────────────────────────────────────────────────────
 
@@ -29,6 +60,7 @@ const form = reactive({
   name:         '',
   abbreviation: '',
   type:         'club' as TeamType,
+  divisionType: null as string | null,
 })
 
 function openAdd() {
@@ -37,6 +69,7 @@ function openAdd() {
   form.name         = ''
   form.abbreviation = ''
   form.type         = 'club'
+  form.divisionType = null
   formError.value   = ''
   showFormModal.value = true
 }
@@ -47,6 +80,7 @@ function openEdit(team: Team) {
   form.name           = team.name
   form.abbreviation   = team.abbreviation
   form.type           = team.type
+  form.divisionType   = team.divisionType
   formError.value     = ''
   showFormModal.value = true
 }
@@ -59,7 +93,7 @@ async function save() {
   saving.value    = true
   formError.value = ''
   try {
-    const payload = { name: form.name.trim(), abbreviation: form.abbreviation.trim(), type: form.type }
+    const payload = { name: form.name.trim(), abbreviation: form.abbreviation.trim(), type: form.type, divisionType: form.divisionType }
     if (isEditing.value && editingId.value) {
       await $fetch(`/api/teams/${editingId.value}`, { method: 'PUT', body: payload })
     } else {
@@ -122,6 +156,7 @@ async function confirmDelete() {
         <tr>
           <th>Name</th>
           <th>Abbrev.</th>
+          <th>Division</th>
           <th>Type</th>
           <th class="actions-col"></th>
         </tr>
@@ -130,6 +165,12 @@ async function confirmDelete() {
         <tr v-for="team in teams" :key="team.id">
           <td class="name-cell">{{ team.name }}</td>
           <td class="abbrev-cell">{{ team.abbreviation }}</td>
+          <td>
+            <span v-if="team.divisionType" class="badge badge-division">
+              {{ DIVISION_SHORT[team.divisionType] ?? team.divisionType }}
+            </span>
+            <span v-else class="no-value">—</span>
+          </td>
           <td>
             <span :class="['badge', team.type === 'national' ? 'badge-national' : 'badge-club']">
               {{ TEAM_TYPE_LABELS[team.type] }}
@@ -164,6 +205,18 @@ async function confirmDelete() {
             <select id="f-type" v-model="form.type">
               <option value="club">Club</option>
               <option value="national">National</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="f-division">Division</label>
+            <select id="f-division" v-model="form.divisionType">
+              <option :value="null">— None —</option>
+              <optgroup v-for="group in DIVISION_GROUPS" :key="group.label" :label="group.label">
+                <option v-for="type in group.types" :key="type" :value="type">
+                  {{ DIVISION_SHORT[type] }}
+                </option>
+              </optgroup>
             </select>
           </div>
 
@@ -267,6 +320,9 @@ async function confirmDelete() {
 
 .badge-club     { background: #f3f4f6; color: #374151; }
 .badge-national { background: #fef9c3; color: #854d0e; }
+.badge-division { background: #eff6ff; color: #1d4ed8; }
+
+.no-value { color: #9ca3af; }
 
 .empty {
   padding: 3rem 1rem;
