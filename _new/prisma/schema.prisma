@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum DivisionType {
+  open
+  women
+  mixed
+  masters_open
+  masters_women
+  masters_mixed
+  grand_masters
+  u19_open
+  u19_women
+  u19_mixed
+  u23_open
+  u23_women
+  u23_mixed
+}
+
+enum PoolType {
+  round_robin
+  playoff
+  swiss_draw
+  cross_match
+}
+
+enum GameState {
+  unplayed
+  ongoing
+  complete
+  forfeit
+}
+
+// ─── Models ───────────────────────────────────────────────────────────────────
+
+model Season {
+  id          String     @id @default(cuid())
+  name        String
+  startDate   DateTime
+  endDate     DateTime
+  isPublic    Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  divisions   Division[]
+}
+
+model Division {
+  id        String       @id @default(cuid())
+  seasonId  String
+  season    Season       @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  name      String
+  type      DivisionType
+  ordering  Int          @default(0)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  pools     Pool[]
+  teams     Team[]
+}
+
+model Pool {
+  id                       String    @id @default(cuid())
+  divisionId               String
+  division                 Division  @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+  name                     String
+  type                     PoolType
+  ordering                 Int       @default(0)
+  isVisible                Boolean   @default(false)
+  isContinuingPool         Boolean   @default(false)
+  isPlacementPool          Boolean   @default(false)
+  followerPoolId           String?
+  triggerMovesWhenComplete Boolean   @default(true)
+  forfeitScoreHome         Int       @default(15)
+  forfeitScoreAway         Int       @default(0)
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+  entries                  PoolEntry[]
+  games                    Game[]
+  advancementRulesFrom     AdvancementRule[] @relation("FromPool")
+  advancementRulesTo       AdvancementRule[] @relation("ToPool")
+}
+
+model Team {
+  id           String      @id @default(cuid())
+  divisionId   String
+  division     Division    @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+  name         String
+  abbreviation String
+  isBye        Boolean     @default(false)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  poolEntries  PoolEntry[]
+  homeGames    Game[]      @relation("HomeTeam")
+  visitorGames Game[]      @relation("VisitorTeam")
+}
+
+model PoolEntry {
+  id         String   @id @default(cuid())
+  poolId     String
+  pool       Pool     @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  teamId     String
+  team       Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  seedRank   Int
+  activeRank Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([poolId, teamId])
+  @@unique([poolId, seedRank])
+}
+
+model Game {
+  id                String    @id @default(cuid())
+  poolId            String
+  pool              Pool      @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  homeTeamId        String
+  homeTeam          Team      @relation("HomeTeam", fields: [homeTeamId], references: [id])
+  visitorTeamId     String
+  visitorTeam       Team      @relation("VisitorTeam", fields: [visitorTeamId], references: [id])
+  homeScore         Int?
+  visitorScore      Int?
+  state             GameState @default(unplayed)
+  countsInStandings Boolean   @default(true)
+  scheduledTime     DateTime?
+  fieldId           String?
+  field             Field?    @relation(fields: [fieldId], references: [id])
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model AdvancementRule {
+  id              String  @id @default(cuid())
+  fromPoolId      String
+  fromPool        Pool    @relation("FromPool", fields: [fromPoolId], references: [id], onDelete: Cascade)
+  fromPosition    Int
+  toPoolId        String
+  toPool          Pool    @relation("ToPool", fields: [toPoolId], references: [id], onDelete: Cascade)
+  toPosition      Int
+  placeholderName String
+
+  @@unique([fromPoolId, fromPosition])
+}
+
+model Location {
+  id     String  @id @default(cuid())
+  name   String
+  fields Field[]
+}
+
+model Field {
+  id         String   @id @default(cuid())
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  name       String
+  games      Game[]
+}
