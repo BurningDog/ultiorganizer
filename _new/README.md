@@ -1,6 +1,6 @@
 # Ultiorganizer — New
 
-A rewrite of the Ultiorganizer tournament management system on a modern stack. See [../FUNCTIONALITY.md](../FUNCTIONALITY.md) for the full feature scope and [../REWRITE-PLAN.md](../REWRITE-PLAN.md) for the phased build plan.
+A rewrite of the Ultiorganizer tournament management system on a modern stack. See [../LEGACY-FUNCTIONALITY.md](../LEGACY-FUNCTIONALITY.md) for the full feature scope and [../LEGACY-REWRITE-PLAN.md](../LEGACY-REWRITE-PLAN.md) for the phased build plan.
 
 ## Stack
 
