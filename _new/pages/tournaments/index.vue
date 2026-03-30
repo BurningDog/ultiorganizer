@@ -201,7 +201,9 @@ function formatDate(iso: string) {
       </thead>
       <tbody>
         <tr v-for="ev in events" :key="ev.id">
-          <td class="name-cell">{{ ev.name }}</td>
+          <td class="name-cell">
+            <NuxtLink :to="`/tournaments/${ev.id}`" class="event-link">{{ ev.name }}</NuxtLink>
+          </td>
           <td>
             <span class="badge badge-type">{{ EVENT_TYPE_LABELS[ev.type] }}</span>
           </td>
@@ -381,6 +383,9 @@ function formatDate(iso: string) {
 .table tbody tr:hover { background: #f3f4f6; }
 
 .name-cell { font-weight: 500; }
+
+.event-link { color: inherit; text-decoration: none; }
+.event-link:hover { color: #2563eb; text-decoration: underline; }
 
 .actions-col { width: 1%; white-space: nowrap; }
 
