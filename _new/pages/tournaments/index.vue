@@ -1,17 +1,70 @@
 <script setup lang="ts">
-interface Season {
+type EventType = 'league' | 'regionals' | 'nationals' | 'club_worlds' | 'worlds' | 'friendly'
+
+interface Division {
+  id: string
+  type: string
+  name: string
+  ordering: number
+}
+
+interface TournamentEvent {
   id: string
   name: string
+  type: EventType
   startDate: string
   endDate: string
   isPublic: boolean
-  createdAt: string
-  updatedAt: string
+  divisions: Division[]
 }
 
-const { data: seasons, refresh } = await useFetch<Season[]>('/api/seasons')
+// ── Division metadata ─────────────────────────────────────────────────────────
 
-// ── Form modal ──────────────────────────────────────────────────────────────
+const EVENT_TYPE_LABELS: Record<EventType, string> = {
+  league:      'League',
+  regionals:   'Regionals',
+  nationals:   'Nationals',
+  club_worlds: 'Club Worlds',
+  worlds:      'Worlds',
+  friendly:    'Friendly',
+}
+
+const DIVISION_SHORT: Record<string, string> = {
+  open:                'Open',
+  women:               "Women's",
+  mixed:               'Mixed',
+  masters_open:        'M. Open',
+  masters_women:       "M. Women's",
+  masters_mixed:       'M. Mixed',
+  grand_masters_open:  'GM Open',
+  grand_masters_women: "GM Women's",
+  grand_masters_mixed: 'GM Mixed',
+  ggm_open:            'GGM Open',
+  ggm_women:           "GGM Women's",
+  ggm_mixed:           'GGM Mixed',
+  u19_open:            'U19 Open',
+  u19_women:           "U19 Women's",
+  u19_mixed:           'U19 Mixed',
+  u23_open:            'U23 Open',
+  u23_women:           "U23 Women's",
+  u23_mixed:           'U23 Mixed',
+}
+
+const DIVISION_GROUPS = [
+  { label: '',                    types: ['open',               'women',               'mixed'              ] },
+  { label: 'Masters',             types: ['masters_open',        'masters_women',        'masters_mixed'       ] },
+  { label: 'Grand Masters',       types: ['grand_masters_open',  'grand_masters_women',  'grand_masters_mixed' ] },
+  { label: 'Great Grand Masters', types: ['ggm_open',            'ggm_women',            'ggm_mixed'           ] },
+  { label: 'U19',                 types: ['u19_open',            'u19_women',            'u19_mixed'           ] },
+  { label: 'U23',                 types: ['u23_open',            'u23_women',            'u23_mixed'           ] },
+]
+
+// ── Data ──────────────────────────────────────────────────────────────────────
+
+const { data: events, refresh } = await useFetch<TournamentEvent[]>('/api/events')
+
+// ── Form modal ────────────────────────────────────────────────────────────────
+
 const showFormModal = ref(false)
 const isEditing = ref(false)
 const editingId = ref<string | null>(null)
@@ -19,31 +72,37 @@ const saving = ref(false)
 const formError = ref('')
 
 const form = reactive({
-  name: '',
+  name:      '',
+  type:      'regionals' as EventType,
   startDate: '',
-  endDate: '',
-  isPublic: false,
+  endDate:   '',
+  isPublic:  false,
+  divisions: [] as string[],
 })
 
 function openAdd() {
   isEditing.value = false
   editingId.value = null
-  form.name = ''
+  form.name      = ''
+  form.type      = 'regionals'
   form.startDate = ''
-  form.endDate = ''
-  form.isPublic = false
+  form.endDate   = ''
+  form.isPublic  = false
+  form.divisions = []
   formError.value = ''
   showFormModal.value = true
 }
 
-function openEdit(season: Season) {
-  isEditing.value = true
-  editingId.value = season.id
-  form.name = season.name
-  form.startDate = season.startDate.substring(0, 10)
-  form.endDate = season.endDate.substring(0, 10)
-  form.isPublic = season.isPublic
-  formError.value = ''
+function openEdit(ev: TournamentEvent) {
+  isEditing.value    = true
+  editingId.value    = ev.id
+  form.name          = ev.name
+  form.type          = ev.type
+  form.startDate     = ev.startDate.substring(0, 10)
+  form.endDate       = ev.endDate.substring(0, 10)
+  form.isPublic      = ev.isPublic
+  form.divisions     = ev.divisions.map(d => d.type)
+  formError.value    = ''
   showFormModal.value = true
 }
 
@@ -56,15 +115,17 @@ async function save() {
   formError.value = ''
   try {
     const payload = {
-      name: form.name.trim(),
+      name:      form.name.trim(),
+      type:      form.type,
       startDate: new Date(form.startDate).toISOString(),
-      endDate: new Date(form.endDate).toISOString(),
-      isPublic: form.isPublic,
+      endDate:   new Date(form.endDate).toISOString(),
+      isPublic:  form.isPublic,
+      divisions: form.divisions,
     }
     if (isEditing.value && editingId.value) {
-      await $fetch(`/api/seasons/${editingId.value}`, { method: 'PUT', body: payload })
+      await $fetch(`/api/events/${editingId.value}`, { method: 'PUT', body: payload })
     } else {
-      await $fetch('/api/seasons', { method: 'POST', body: payload })
+      await $fetch('/api/events', { method: 'POST', body: payload })
     }
     showFormModal.value = false
     await refresh()
@@ -75,18 +136,19 @@ async function save() {
   }
 }
 
-// ── Delete modal ─────────────────────────────────────────────────────────────
+// ── Delete modal ──────────────────────────────────────────────────────────────
+
 const showDeleteModal = ref(false)
-const deleteTarget = ref<Season | null>(null)
+const deleteTarget = ref<TournamentEvent | null>(null)
 const deleteConfirmText = ref('')
 const deleting = ref(false)
 const deleteError = ref('')
 
-function openDelete(season: Season) {
-  deleteTarget.value = season
+function openDelete(ev: TournamentEvent) {
+  deleteTarget.value     = ev
   deleteConfirmText.value = ''
-  deleteError.value = ''
-  showDeleteModal.value = true
+  deleteError.value      = ''
+  showDeleteModal.value  = true
 }
 
 async function confirmDelete() {
@@ -94,7 +156,7 @@ async function confirmDelete() {
   deleting.value = true
   deleteError.value = ''
   try {
-    await $fetch(`/api/seasons/${deleteTarget.value.id}`, { method: 'DELETE' })
+    await $fetch(`/api/events/${deleteTarget.value.id}`, { method: 'DELETE' })
     showDeleteModal.value = false
     deleteTarget.value = null
     await refresh()
@@ -106,11 +168,10 @@ async function confirmDelete() {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-GB', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
+    year: 'numeric', month: 'short', day: 'numeric',
   })
 }
 </script>
@@ -122,7 +183,7 @@ function formatDate(iso: string) {
       <button class="btn btn-primary" @click="openAdd">+ Add tournament</button>
     </header>
 
-    <div v-if="!seasons || seasons.length === 0" class="empty">
+    <div v-if="!events || events.length === 0" class="empty">
       No tournaments yet. Add one to get started.
     </div>
 
@@ -130,25 +191,38 @@ function formatDate(iso: string) {
       <thead>
         <tr>
           <th>Name</th>
+          <th>Type</th>
           <th>Start</th>
           <th>End</th>
+          <th>Divisions</th>
           <th>Public</th>
           <th class="actions-col"></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="season in seasons" :key="season.id">
-          <td class="name-cell">{{ season.name }}</td>
-          <td>{{ formatDate(season.startDate) }}</td>
-          <td>{{ formatDate(season.endDate) }}</td>
+        <tr v-for="ev in events" :key="ev.id">
+          <td class="name-cell">{{ ev.name }}</td>
           <td>
-            <span :class="['badge', season.isPublic ? 'badge-public' : 'badge-private']">
-              {{ season.isPublic ? 'Public' : 'Private' }}
+            <span class="badge badge-type">{{ EVENT_TYPE_LABELS[ev.type] }}</span>
+          </td>
+          <td>{{ formatDate(ev.startDate) }}</td>
+          <td>{{ formatDate(ev.endDate) }}</td>
+          <td>
+            <div v-if="ev.divisions.length" class="division-tags">
+              <span v-for="d in ev.divisions" :key="d.id" class="division-tag">
+                {{ DIVISION_SHORT[d.type] ?? d.type }}
+              </span>
+            </div>
+            <span v-else class="no-divisions">—</span>
+          </td>
+          <td>
+            <span :class="['badge', ev.isPublic ? 'badge-public' : 'badge-private']">
+              {{ ev.isPublic ? 'Public' : 'Private' }}
             </span>
           </td>
           <td class="actions-cell">
-            <button class="btn btn-sm btn-secondary" @click="openEdit(season)">Edit</button>
-            <button class="btn btn-sm btn-danger" @click="openDelete(season)">Delete</button>
+            <button class="btn btn-sm btn-secondary" @click="openEdit(ev)">Edit</button>
+            <button class="btn btn-sm btn-danger" @click="openDelete(ev)">Delete</button>
           </td>
         </tr>
       </tbody>
@@ -165,6 +239,15 @@ function formatDate(iso: string) {
             <input id="f-name" v-model="form.name" type="text" placeholder="Tournament name" autofocus />
           </div>
 
+          <div class="field">
+            <label for="f-type">Type</label>
+            <select id="f-type" v-model="form.type">
+              <option v-for="(label, value) in EVENT_TYPE_LABELS" :key="value" :value="value">
+                {{ label }}
+              </option>
+            </select>
+          </div>
+
           <div class="field-row">
             <div class="field">
               <label for="f-start">Start date</label>
@@ -179,6 +262,25 @@ function formatDate(iso: string) {
           <div class="field field-checkbox">
             <input id="f-public" v-model="form.isPublic" type="checkbox" />
             <label for="f-public">Publicly visible</label>
+          </div>
+
+          <!-- Division picker -->
+          <div class="field">
+            <label>Divisions</label>
+            <div class="division-grid">
+              <div class="division-grid-header">
+                <span></span>
+                <span>Open</span>
+                <span>Women's</span>
+                <span>Mixed</span>
+              </div>
+              <div v-for="group in DIVISION_GROUPS" :key="group.label" class="division-grid-row">
+                <span class="division-group-label">{{ group.label }}</span>
+                <label v-for="type in group.types" :key="type" class="division-checkbox">
+                  <input v-model="form.divisions" type="checkbox" :value="type" />
+                </label>
+              </div>
+            </div>
           </div>
 
           <p v-if="formError" class="error-msg">{{ formError }}</p>
@@ -211,9 +313,7 @@ function formatDate(iso: string) {
             autofocus
             @keyup.enter="confirmDelete"
           />
-
           <p v-if="deleteError" class="error-msg">{{ deleteError }}</p>
-
           <div class="modal-actions">
             <button class="btn btn-secondary" :disabled="deleting" @click="showDeleteModal = false">Cancel</button>
             <button
@@ -234,7 +334,7 @@ function formatDate(iso: string) {
 *, *::before, *::after { box-sizing: border-box; }
 
 .page {
-  max-width: 860px;
+  max-width: 980px;
   margin: 0 auto;
   padding: 2rem 1.5rem;
   font-family: system-ui, sans-serif;
@@ -266,6 +366,7 @@ function formatDate(iso: string) {
   padding: 0.625rem 0.875rem;
   text-align: left;
   border-bottom: 1px solid #e5e7eb;
+  vertical-align: top;
 }
 
 .table th {
@@ -277,9 +378,7 @@ function formatDate(iso: string) {
   background: #f9fafb;
 }
 
-.table tbody tr:hover {
-  background: #f3f4f6;
-}
+.table tbody tr:hover { background: #f3f4f6; }
 
 .name-cell { font-weight: 500; }
 
@@ -290,6 +389,26 @@ function formatDate(iso: string) {
   gap: 0.375rem;
   justify-content: flex-end;
 }
+
+/* Division tags in table */
+.division-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.division-tag {
+  display: inline-block;
+  padding: 0.15em 0.5em;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.no-divisions { color: #9ca3af; }
 
 /* Badges */
 .badge {
@@ -302,6 +421,7 @@ function formatDate(iso: string) {
 
 .badge-public  { background: #dcfce7; color: #166534; }
 .badge-private { background: #f3f4f6; color: #6b7280; }
+.badge-type    { background: #f3f4f6; color: #374151; }
 
 /* Buttons */
 .btn {
@@ -343,6 +463,7 @@ function formatDate(iso: string) {
   align-items: center;
   justify-content: center;
   z-index: 50;
+  padding: 1rem;
 }
 
 .modal {
@@ -350,7 +471,9 @@ function formatDate(iso: string) {
   border-radius: 10px;
   padding: 1.75rem 2rem;
   width: 100%;
-  max-width: 480px;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow-y: auto;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
 }
 
@@ -378,19 +501,19 @@ function formatDate(iso: string) {
 
 .field input[type="text"],
 .field input[type="date"],
-input[type="text"]:not(.field input),
-input[type="date"]:not(.field input) {
+.field select {
   padding: 0.5rem 0.75rem;
   border: 1px solid #d1d5db;
   border-radius: 6px;
   font-size: 0.9375rem;
   width: 100%;
   outline: none;
+  background: #fff;
   transition: border-color 0.15s;
 }
 
 .field input:focus,
-input[type="text"]:focus {
+.field select:focus {
   border-color: #2563eb;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
@@ -405,6 +528,7 @@ input[type="text"]:focus {
   flex-direction: row;
   align-items: center;
   gap: 0.5rem;
+  margin-bottom: 1rem;
 }
 
 .field-checkbox input[type="checkbox"] {
@@ -416,6 +540,67 @@ input[type="text"]:focus {
 .field-checkbox label {
   cursor: pointer;
   margin: 0;
+}
+
+/* Division grid */
+.division-grid {
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: 0.875rem;
+}
+
+.division-grid-header,
+.division-grid-row {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr 1fr 1fr;
+  align-items: center;
+}
+
+.division-grid-header {
+  background: #f9fafb;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.division-grid-header span,
+.division-grid-row span,
+.division-grid-row label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.division-grid-header span:first-child { justify-content: flex-start; }
+
+.division-grid-row {
+  padding: 0.375rem 0.75rem;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.division-grid-row:last-child { border-bottom: none; }
+
+.division-grid-row:nth-child(even) { background: #fafafa; }
+
+.division-group-label {
+  font-weight: 500;
+  color: #374151;
+  justify-content: flex-start !important;
+}
+
+.division-checkbox {
+  cursor: pointer;
+}
+
+.division-checkbox input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  cursor: pointer;
 }
 
 /* Delete confirm input */
