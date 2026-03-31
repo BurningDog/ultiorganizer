@@ -132,7 +132,13 @@ function formatDate(iso: string) {
 
       <div v-else class="divisions">
         <section v-for="division in event.divisions" :key="division.id" class="division-card">
-          <h2 class="division-title">{{ division.name }}</h2>
+          <div class="division-header">
+            <h2 class="division-title">{{ division.name }}</h2>
+            <NuxtLink
+              :to="`/tournaments/${id}/divisions/${division.id}/planner`"
+              class="btn btn-sm btn-secondary"
+            >Plan structure</NuxtLink>
+          </div>
 
           <!-- Enrolled teams -->
           <table v-if="division.teamEntries.length" class="team-table">
@@ -261,12 +267,21 @@ function formatDate(iso: string) {
   padding: 1.25rem 1.5rem;
 }
 
+.division-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
 .division-title {
-  margin: 0 0 1rem;
+  margin: 0;
   font-size: 1.0625rem;
   font-weight: 600;
   color: #111827;
 }
+
+.btn-secondary { background: #e5e7eb; color: #374151; text-decoration: none; }
 
 /* Team table */
 .team-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; margin-bottom: 1rem; }

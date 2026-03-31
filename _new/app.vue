@@ -5,6 +5,7 @@
       <NuxtLink to="/clubs" class="nav-link">Clubs</NuxtLink>
       <NuxtLink to="/teams" class="nav-link">Teams</NuxtLink>
       <NuxtLink to="/venues" class="nav-link">Venues</NuxtLink>
+      <NuxtLink to="/persons" class="nav-link">Persons</NuxtLink>
     </nav>
     <NuxtPage />
   </div>
