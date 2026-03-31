@@ -245,7 +245,12 @@ export function generateStructures(teams: PlanTeam[]): TournamentStructure[] {
     }
   }
 
+  function numInitialPools(s: TournamentStructure): number {
+    return s.phases.find(p => p.type === 'initial')?.pools.length ?? 1
+  }
+
   return structures.sort((a, b) =>
+    numInitialPools(a) - numInitialPools(b) ||
     a.stats.numberOfPhases - b.stats.numberOfPhases ||
     a.stats.gamesPerTeam.max - b.stats.gamesPerTeam.max
   )
