@@ -5,9 +5,8 @@ export const nextId = () => `id-${++_id}`
 
 export function makeTeam(overrides: Partial<Team> = {}): Team {
   return {
-    id: nextId(),
-    name: 'Team ' + nextId(),
-    abbreviation: 'T',
+    id:    nextId(),
+    name:  'Team ' + nextId(),
     isBye: false,
     ...overrides,
   }

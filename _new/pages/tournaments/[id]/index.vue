@@ -1,9 +1,8 @@
 <script setup lang="ts">
 interface Team {
-  id: string
-  name: string
-  abbreviation: string
-  type: 'club' | 'national'
+  id:           string
+  name:         string
+  type:         'club' | 'national'
   divisionType: string | null
 }
 
@@ -236,7 +235,7 @@ function formatDate(iso: string) {
                 {{ availableTeams(division).length === 0 ? 'All teams enrolled' : 'Select a team…' }}
               </option>
               <option v-for="team in availableTeams(division)" :key="team.id" :value="team.id">
-                {{ team.name }} ({{ team.abbreviation }})
+                {{ team.name }}
               </option>
             </select>
             <input

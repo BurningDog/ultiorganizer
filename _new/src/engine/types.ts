@@ -11,9 +11,8 @@ export type PoolType = 'round_robin' | 'playoff' | 'swiss_draw' | 'cross_match'
 export type GameState = 'unplayed' | 'ongoing' | 'complete' | 'forfeit'
 
 export interface Team {
-  id: string
-  name: string
-  abbreviation: string
+  id:    string
+  name:  string
   isBye: boolean // false = real team, true = BYE pseudo-team
 }
 

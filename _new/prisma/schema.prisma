@@ -233,7 +233,6 @@ model Team {
   clubId       String?
   club         Club?         @relation(fields: [clubId], references: [id], onDelete: SetNull)
   name         String
-  abbreviation String
   type         TeamType      @default(club)
   divisionType DivisionType?
   isBye        Boolean       @default(false)

@@ -13,7 +13,6 @@ import {
 interface ApiTeam {
   id:           string
   name:         string
-  abbreviation: string
   type:         string
   divisionType: string | null
 }
