@@ -3,7 +3,6 @@ import {
   generateStructures,
   applyTeamsToStructure,
   snakeSeed,
-  POOL_LETTERS,
   type PlanTeam,
   type PlanPool,
   type TournamentStructure,
@@ -12,16 +11,14 @@ import {
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 interface ApiTeam {
-  id: string
-  name: string
+  id:           string
+  name:         string
   abbreviation: string
-  type: string
+  type:         string
   divisionType: string | null
-  team?: ApiTeam
-  teamId?: string
 }
 
-interface DivisionEntry { id: string; teamId: string; team: ApiTeam }
+interface DivisionEntry { id: string; teamId: string; seed: string | null; team: ApiTeam }
 
 interface Division {
   id: string
@@ -46,12 +43,25 @@ const divisionId = route.params.divisionId as string
 const { data: event }    = await useFetch<TournamentEvent>(`/api/events/${eventId}`)
 const { data: division } = await useFetch<Division>(`/api/divisions/${divisionId}`)
 
+function seedSortKey(seed: string | null): [number, string] {
+  if (!seed) return [Infinity, '']
+  const n = Number(seed)
+  return Number.isFinite(n) ? [n, ''] : [Infinity, seed]
+}
+
 const teams = computed<PlanTeam[]>(() =>
-  (division.value?.teamEntries ?? []).map(e => ({
-    id:           e.teamId,
-    name:         e.team.name,
-    abbreviation: e.team.abbreviation,
-  }))
+  (division.value?.teamEntries ?? [])
+    .slice()
+    .sort((a, b) => {
+      const [an, as_] = seedSortKey(a.seed)
+      const [bn, bs]  = seedSortKey(b.seed)
+      return an !== bn ? an - bn : as_.localeCompare(bs)
+    })
+    .map(e => ({
+      id:   e.teamId,
+      name: e.team.name,
+      seed: e.seed,
+    }))
 )
 
 // ── Generated structures ───────────────────────────────────────────────────────
@@ -263,7 +273,7 @@ function nextPhaseType(plan: TournamentStructure, phase: { type: string }): stri
                     :class="{ selected: movingTeamId === tid }"
                     @click.stop="selectTeamToMove(tid)"
                   >
-                    <span class="team-abbrev">{{ teamById(tid)?.abbreviation ?? '?' }}</span>
+                    <span class="team-seed">{{ teamById(tid)?.seed ?? '?' }}</span>
                     <span class="team-name">{{ teamById(tid)?.name ?? tid }}</span>
                   </li>
                   <li v-if="pool.teamIds.length === 0" class="empty-pool">
@@ -510,7 +520,7 @@ function nextPhaseType(plan: TournamentStructure, phase: { type: string }): stri
 .team-chip:hover { background: #f3f4f6; }
 .team-chip.selected { background: #dbeafe; outline: 2px solid #2563eb; }
 
-.team-abbrev {
+.team-seed {
   font-family: monospace;
   font-size: 0.75rem;
   color: #6b7280;

@@ -4,9 +4,9 @@ export const POOL_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'.split('')
 export type PoolPhase = 'initial' | 'power' | 'bracket'
 
 export interface PlanTeam {
-  id: string
+  id:   string
   name: string
-  abbreviation: string
+  seed: string | null
 }
 
 export interface PlanPool {

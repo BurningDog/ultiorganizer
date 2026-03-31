@@ -112,6 +112,7 @@ model DivisionEntry {
   division   Division @relation(fields: [divisionId], references: [id], onDelete: Cascade)
   teamId     String
   team       Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  seed       String?
   createdAt  DateTime @default(now())
 
   @@unique([divisionId, teamId])
