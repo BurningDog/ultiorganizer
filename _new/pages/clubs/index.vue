@@ -11,15 +11,28 @@ interface Venue {
   name: string
 }
 
+interface Region {
+  id:      string
+  name:    string
+  country: { id: string; name: string }
+}
+
+interface CountryWithRegions {
+  id:      string
+  name:    string
+  regions: { id: string; name: string }[]
+}
+
 interface Club {
-  id: string
-  name: string
-  venue: Venue | null
-  captain: Person | null
+  id:            string
+  name:          string
+  region:        Region | null
+  venue:         Venue | null
+  captain:       Person | null
   contactPerson: Person | null
-  website: string | null
-  instagram: string | null
-  socialMedia: string | null
+  website:       string | null
+  instagram:     string | null
+  socialMedia:   string | null
   _count: { teams: number }
 }
 
@@ -29,9 +42,15 @@ function personName(p: Person) {
 
 // ── Data ──────────────────────────────────────────────────────────────────────
 
-const { data: clubs, refresh } = await useFetch<Club[]>('/api/clubs')
-const { data: persons }        = await useFetch<Person[]>('/api/persons')
-const { data: venues }         = await useFetch<Venue[]>('/api/venues')
+const { data: clubs, refresh }    = await useFetch<Club[]>('/api/clubs')
+const { data: persons }           = await useFetch<Person[]>('/api/persons')
+const { data: venues }            = await useFetch<Venue[]>('/api/venues')
+const { data: countries }         = await useFetch<CountryWithRegions[]>('/api/countries')
+
+const availableRegions = computed(() => {
+  if (!form.countryId || !countries.value) return []
+  return countries.value.find(c => c.id === form.countryId)?.regions ?? []
+})
 
 // ── Form modal ────────────────────────────────────────────────────────────────
 
@@ -43,6 +62,8 @@ const formError     = ref('')
 
 const form = reactive({
   name:            '',
+  countryId:       null as string | null,
+  regionId:        null as string | null,
   venueId:         null as string | null,
   captainId:       null as string | null,
   contactPersonId: null as string | null,
@@ -51,30 +72,36 @@ const form = reactive({
   socialMedia:     '',
 })
 
+watch(() => form.countryId, () => { form.regionId = null })
+
 function openAdd() {
-  isEditing.value   = false
-  editingId.value   = null
+  isEditing.value      = false
+  editingId.value      = null
   form.name            = ''
+  form.countryId       = null
+  form.regionId        = null
   form.venueId         = null
   form.captainId       = null
   form.contactPersonId = null
   form.website         = ''
   form.instagram       = ''
   form.socialMedia     = ''
-  formError.value   = ''
-  showFormModal.value = true
+  formError.value      = ''
+  showFormModal.value  = true
 }
 
 function openEdit(club: Club) {
   isEditing.value      = true
   editingId.value      = club.id
   form.name            = club.name
-  form.venueId         = club.venue?.id         ?? null
-  form.captainId       = club.captain?.id       ?? null
-  form.contactPersonId = club.contactPerson?.id ?? null
-  form.website         = club.website           ?? ''
-  form.instagram       = club.instagram         ?? ''
-  form.socialMedia     = club.socialMedia       ?? ''
+  form.countryId       = club.region?.country.id ?? null
+  form.regionId        = club.region?.id         ?? null
+  form.venueId         = club.venue?.id          ?? null
+  form.captainId       = club.captain?.id        ?? null
+  form.contactPersonId = club.contactPerson?.id  ?? null
+  form.website         = club.website            ?? ''
+  form.instagram       = club.instagram          ?? ''
+  form.socialMedia     = club.socialMedia        ?? ''
   formError.value      = ''
   showFormModal.value  = true
 }
@@ -89,6 +116,7 @@ async function save() {
   try {
     const payload = {
       name:            form.name.trim(),
+      regionId:        form.regionId        || null,
       venueId:         form.venueId         || null,
       captainId:       form.captainId       || null,
       contactPersonId: form.contactPersonId || null,
@@ -157,6 +185,7 @@ async function confirmDelete() {
       <thead>
         <tr>
           <th>Name</th>
+          <th>Region</th>
           <th>Venue</th>
           <th>Captain</th>
           <th>Contact</th>
@@ -167,6 +196,10 @@ async function confirmDelete() {
       <tbody>
         <tr v-for="club in clubs" :key="club.id">
           <td class="name-cell">{{ club.name }}</td>
+          <td>
+            <span v-if="club.region">{{ club.region.name }}<span class="region-country">, {{ club.region.country.name }}</span></span>
+            <span v-else>—</span>
+          </td>
           <td>{{ club.venue?.name ?? '—' }}</td>
           <td>{{ club.captain ? personName(club.captain) : '—' }}</td>
           <td>{{ club.contactPerson ? personName(club.contactPerson) : '—' }}</td>
@@ -188,6 +221,23 @@ async function confirmDelete() {
           <div class="field">
             <label for="f-name">Name</label>
             <input id="f-name" v-model="form.name" type="text" placeholder="Club name" autofocus />
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="f-country">Country</label>
+              <select id="f-country" v-model="form.countryId">
+                <option :value="null">— None —</option>
+                <option v-for="c in countries ?? []" :key="c.id" :value="c.id">{{ c.name }}</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-region">Region</label>
+              <select id="f-region" v-model="form.regionId" :disabled="!form.countryId">
+                <option :value="null">— None —</option>
+                <option v-for="r in availableRegions" :key="r.id" :value="r.id">{{ r.name }}</option>
+              </select>
+            </div>
           </div>
 
           <div class="field">
@@ -319,8 +369,9 @@ async function confirmDelete() {
 
 .table tbody tr:hover { background: #f3f4f6; }
 
-.name-cell  { font-weight: 500; }
-.count-cell { color: #6b7280; text-align: center; }
+.name-cell     { font-weight: 500; }
+.count-cell    { color: #6b7280; text-align: center; }
+.region-country { color: #6b7280; }
 
 .actions-col { width: 1%; white-space: nowrap; }
 .actions-cell { display: flex; gap: 0.375rem; justify-content: flex-end; }
@@ -397,6 +448,12 @@ async function confirmDelete() {
 .field select:focus {
   border-color: #2563eb;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.field select:disabled {
+  background: #f3f4f6;
+  color: #9ca3af;
+  cursor: not-allowed;
 }
 
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
