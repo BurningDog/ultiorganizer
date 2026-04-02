@@ -1,0 +1,312 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../server/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum EventType {
+  league
+  regionals
+  nationals
+  club_worlds
+  worlds
+  friendly
+}
+
+enum DivisionType {
+  open
+  women
+  mixed
+  masters_open
+  masters_women
+  masters_mixed
+  grand_masters_open
+  grand_masters_women
+  grand_masters_mixed
+  ggm_open
+  ggm_women
+  ggm_mixed
+  u19_open
+  u19_women
+  u19_mixed
+  u23_open
+  u23_women
+  u23_mixed
+}
+
+enum PoolType {
+  round_robin
+  playoff
+  swiss_draw
+  cross_match
+}
+
+enum GameState {
+  unplayed
+  ongoing
+  complete
+  forfeit
+}
+
+enum TeamType {
+  club
+  national
+}
+
+// ─── Models ───────────────────────────────────────────────────────────────────
+
+model Season {
+  id        String   @id @default(cuid())
+  name      String
+  startDate DateTime
+  endDate   DateTime
+  isPublic  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  events            Event[]
+  playerMemberships PlayerMembership[]
+}
+
+model Event {
+  id        String    @id @default(cuid())
+  name      String
+  type      EventType
+  startDate DateTime
+  endDate   DateTime
+  isPublic  Boolean   @default(false)
+  seasonId  String?
+  season    Season?   @relation(fields: [seasonId], references: [id])
+  venueId   String?
+  venue     Venue?    @relation(fields: [venueId], references: [id])
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  divisions  Division[]
+  tocMembers TocMembership[]
+}
+
+model Division {
+  id        String       @id @default(cuid())
+  eventId   String
+  event     Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name      String
+  type      DivisionType
+  ordering  Int          @default(0)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  pools       Pool[]
+  teamEntries DivisionEntry[]
+}
+
+// Registers a Team for a Division (before pool assignment)
+model DivisionEntry {
+  id         String   @id @default(cuid())
+  divisionId String
+  division   Division @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+  teamId     String
+  team       Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  seed       String?
+  createdAt  DateTime @default(now())
+
+  @@unique([divisionId, teamId])
+}
+
+model Pool {
+  id                       String   @id @default(cuid())
+  divisionId               String
+  division                 Division @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+  name                     String
+  type                     PoolType
+  ordering                 Int      @default(0)
+  isVisible                Boolean  @default(false)
+  isContinuingPool         Boolean  @default(false)
+  isPlacementPool          Boolean  @default(false)
+  followerPoolId           String?
+  triggerMovesWhenComplete Boolean  @default(true)
+  forfeitScoreHome         Int      @default(15)
+  forfeitScoreAway         Int      @default(0)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  entries              PoolEntry[]
+  games                Game[]
+  advancementRulesFrom AdvancementRule[] @relation("FromPool")
+  advancementRulesTo   AdvancementRule[] @relation("ToPool")
+}
+
+model PoolEntry {
+  id         String   @id @default(cuid())
+  poolId     String
+  pool       Pool     @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  teamId     String
+  team       Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  seedRank   Int
+  activeRank Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([poolId, teamId])
+  @@unique([poolId, seedRank])
+}
+
+model Game {
+  id                String    @id @default(cuid())
+  poolId            String
+  pool              Pool      @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  homeTeamId        String
+  homeTeam          Team      @relation("HomeTeam", fields: [homeTeamId], references: [id])
+  visitorTeamId     String
+  visitorTeam       Team      @relation("VisitorTeam", fields: [visitorTeamId], references: [id])
+  homeScore         Int?
+  visitorScore      Int?
+  state             GameState @default(unplayed)
+  countsInStandings Boolean   @default(true)
+  scheduledTime     DateTime?
+  fieldId           String?
+  field             Field?    @relation(fields: [fieldId], references: [id])
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model AdvancementRule {
+  id              String @id @default(cuid())
+  fromPoolId      String
+  fromPool        Pool   @relation("FromPool", fields: [fromPoolId], references: [id], onDelete: Cascade)
+  fromPosition    Int
+  toPoolId        String
+  toPool          Pool   @relation("ToPool", fields: [toPoolId], references: [id], onDelete: Cascade)
+  toPosition      Int
+  placeholderName String
+
+  @@unique([fromPoolId, fromPosition])
+}
+
+model Country {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  regions Region[]
+}
+
+model Region {
+  id        String   @id @default(cuid())
+  countryId String
+  country   Country  @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  clubs Club[]
+}
+
+model Club {
+  id              String   @id @default(cuid())
+  name            String
+  regionId        String?
+  region          Region?  @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  venueId         String?
+  venue           Venue?   @relation(fields: [venueId], references: [id])
+  captainId       String?
+  captain         Person?  @relation("ClubCaptain", fields: [captainId], references: [id])
+  contactPersonId String?
+  contactPerson   Person?  @relation("ClubContact", fields: [contactPersonId], references: [id])
+  website         String?
+  instagram       String?
+  socialMedia     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  teams Team[]
+}
+
+model Team {
+  id           String        @id @default(cuid())
+  clubId       String?
+  club         Club?         @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  name         String
+  type         TeamType      @default(club)
+  divisionType DivisionType?
+  isBye        Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  divisionEntries DivisionEntry[]
+  poolEntries     PoolEntry[]
+  homeGames       Game[]             @relation("HomeTeam")
+  visitorGames    Game[]             @relation("VisitorTeam")
+  members         PlayerMembership[]
+}
+
+model Person {
+  id          String    @id @default(cuid())
+  firstName   String
+  lastName    String
+  email       String?   @unique
+  dateOfBirth DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  teamMemberships  PlayerMembership[]
+  tocMemberships   TocMembership[]
+  clubCaptaincies  Club[]             @relation("ClubCaptain")
+  clubContacts     Club[]             @relation("ClubContact")
+}
+
+// A Person's membership of a Team, optionally scoped to a Season
+model PlayerMembership {
+  id        String   @id @default(cuid())
+  personId  String
+  person    Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  teamId    String
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  seasonId  String?
+  season    Season?  @relation(fields: [seasonId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([personId, teamId])
+}
+
+// A Person's role on a Tournament Organising Committee for a specific Event
+model TocMembership {
+  id        String   @id @default(cuid())
+  personId  String
+  person    Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  role      String
+  createdAt DateTime @default(now())
+
+  @@unique([personId, eventId])
+}
+
+model Venue {
+  id        String   @id @default(cuid())
+  name      String
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  fields Field[]
+  events Event[]
+  clubs  Club[]
+}
+
+model Field {
+  id        String   @id @default(cuid())
+  venueId   String
+  venue     Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  games Game[]
+}
